@@ -164,9 +164,9 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
   display: flex; align-items: center; gap: 10px; background: var(--key); box-shadow: 0 4px 0 var(--key-shadow); }
 .bigbtn.primary { background: var(--good); color: #fff; box-shadow: 0 4px 0 #22764a; }
 .bigbtn svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-:root { --c-navy: #6b9bd8; --c-blue: #d3e7f5; --c-green: #a9d382; --c-red: #f2aca2; --c-purple: #c3aee8; --c-yellow: #f2da7e; --c-teal: #8fd6cc; --c-pink: #f2b5da; --c-orange: #f7c590; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-navy: #1f3c6e; --c-blue: #3b5b6e; --c-green: #34522c; --c-red: #5e302c; --c-purple: #46345f; --c-yellow: #5a4c17; --c-teal: #1d4b46; --c-pink: #5a2a4a; --c-orange: #5f3d1a; } }
-:root[data-theme="dark"] { --c-navy: #1f3c6e; --c-blue: #3b5b6e; --c-green: #34522c; --c-red: #5e302c; --c-purple: #46345f; --c-yellow: #5a4c17; --c-teal: #1d4b46; --c-pink: #5a2a4a; --c-orange: #5f3d1a; }
+:root { --c-navy: #6b9bd8; --c-blue: #d3e7f5; --c-green: #a9d382; --c-red: #f2aca2; --c-purple: #c3aee8; --c-yellow: #f2da7e; --c-teal: #8fd6cc; --c-pink: #f2b5da; --c-orange: #f7c590; --c-sand: #e0c9a6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-navy: #1f3c6e; --c-blue: #3b5b6e; --c-green: #34522c; --c-red: #5e302c; --c-purple: #46345f; --c-yellow: #5a4c17; --c-teal: #1d4b46; --c-pink: #5a2a4a; --c-orange: #5f3d1a; --c-sand: #4d3f2b; } }
+:root[data-theme="dark"] { --c-navy: #1f3c6e; --c-blue: #3b5b6e; --c-green: #34522c; --c-red: #5e302c; --c-purple: #46345f; --c-yellow: #5a4c17; --c-teal: #1d4b46; --c-pink: #5a2a4a; --c-orange: #5f3d1a; --c-sand: #4d3f2b; }
 .lvl .diff { display: flex; gap: 4px; min-height: 1.4em; align-items: center; }
 .lvl .diff i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); }
 .lvl .diff i.on { background: var(--ink); box-shadow: none; }
@@ -253,7 +253,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
       <small id="timerHelp"></small>
     </div>
     <div class="levels" id="levels"></div>
-    <p class="parent-note">Voor ouders: de reeksen hebben dezelfde kleuren als de kaartjes van school en bevatten elke splitsing van die getallen, in willekeurige volgorde. Een mix heeft 10 kaartjes; de bolletjes tonen hoe moeilijk. Het oranje vakje moet je invullen. Met het lampje verschijnen bolletjes als hulp. Kies bij Timer: geen timer, tijd meten (zonder limiet), of een limiet van 3 of 5 seconden. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Op het einde zie je elk kaartje met zijn kleur en, als de tijd gemeten wordt, hoe lang het duurde. Sterren worden op dit toestel bewaard.</p>
+    <p class="parent-note">Voor ouders: de reeksen hebben dezelfde kleuren als de kaartjes van school en bevatten elke splitsing van die getallen, in willekeurige volgorde. Een mix heeft 10 kaartjes (de mix 7 – 10 heeft er 20); de bolletjes tonen hoe moeilijk. Het oranje vakje moet je invullen. Met het lampje verschijnen bolletjes als hulp. Kies bij Timer: geen timer, tijd meten (zonder limiet), of een limiet van 3 of 5 seconden. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Op het einde zie je elk kaartje met zijn kleur en, als de tijd gemeten wordt, hoe lang het duurde. Sterren worden op dit toestel bewaard.</p>
   </section>
 
   <section id="play" hidden>
@@ -294,7 +294,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 // Whenever the app opens or comes back to the front, ask the server for the current version
 // (bypassing the cache) and reload once if it is newer than this copy.
 (() => {
-  const VERSION = "202611182221";
+  const VERSION = "202612221910";
   let busy = false;
   async function checkUpdate() {
     if (busy || !/^https?:/.test(location.protocol)) return;
@@ -319,7 +319,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   // Colours per series, see colorOf.
   // ask: which box is empty. 'r' right, 'l' left, 't' top (the total)
   // Every series its own colour: light blue 1-4, green 5-6, dark blue 7, purple 8, red 9, yellow 10.
-  // The mixes each get another one: teal, pink, orange.
+  // The mixes each get another one: teal, pink, sand, orange.
   const colorOf = total => total <= 4 ? "blue" : total <= 6 ? "green" : ({ 7: "navy", 8: "purple", 9: "red", 10: "yellow" })[total];
   const LEVELS = [
     { id: "s1", kind: "serie", tag: "1 – 4",  min: 1, max: 4,  ask: ["r"], color: "blue",  sample: [4, 1, 3] },
@@ -330,9 +330,10 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     { id: "s10", kind: "serie", tag: "10", min: 10, max: 10, ask: ["r"], color: "yellow", sample: [10, 6, 4] },
     { id: "m1", kind: "mix", color: "teal", diff: 1, tag: "1 – 6",  min: 1, max: 6,  ask: ["r"],           sample: [6, 2, 4] },
     { id: "m2", kind: "mix", color: "pink", diff: 2, tag: "1 – 10", min: 1, max: 10, ask: ["r"],           sample: [9, 4, 5] },
+    { id: "m4", kind: "mix", color: "sand", diff: 2, tag: "7 – 10", min: 7, max: 10, ask: ["r"], round: 20, sample: [8, 5, 3] },
     { id: "m3", kind: "mix", color: "orange", diff: 3, tag: "5 – 10", min: 5, max: 10, ask: ["l", "r", "t"], sample: [7, 3, 4], askShow: "t" },
   ];
-  const MIX_ROUND = 10;
+  const MIX_ROUND = 10; // a mix can set its own number of cards with round
 
   const $ = id => document.getElementById(id);
   const store = {
@@ -462,7 +463,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
       const okKeys = new Set(pool);
       let deck = store.get("splits2-deck-" + L.id, []).filter(k => okKeys.has(k));
       out = [];
-      while (out.length < MIX_ROUND) {
+      while (out.length < (L.round || MIX_ROUND)) {
         if (!deck.length) deck = spread(shuffle(pool.filter(k => !out.includes(k))));
         if (!deck.length) deck = shuffle([...pool]);
         out.push(deck.shift());
