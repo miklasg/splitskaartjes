@@ -68,7 +68,6 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
   box-shadow: 0 4px 0 var(--key-shadow); transition: transform .1s;
 }
 .lvl:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.lvl:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--key-shadow); }
 .lvl .badge {
   position: absolute; top: 8px; left: 10px;
   font-family: var(--font-head); font-weight: 700; font-size: .8rem; line-height: 1.5;
@@ -80,7 +79,12 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .lvl .ex span em { font-style: normal; color: var(--accent); }
 .lvl .tag { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
 .lvl .sub { font-size: .85rem; color: var(--muted); margin-top: -3px; }
-.lvl .stars { font-size: 1.2rem; letter-spacing: 2px; color: var(--muted); min-height: 1.4em; }
+.lvl .ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 300px; margin-top: 6px; }
+.opbtn { background: var(--key); border-radius: 12px; padding: 4px 2px 2px; display: flex; flex-direction: column; align-items: center;
+  box-shadow: 0 3px 0 var(--key-shadow); transition: transform .06s; }
+.opbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-shadow); }
+.opbtn .sym { font-size: 1.7rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.lvl .stars { font-size: .8rem; letter-spacing: 1px; color: var(--key-shadow); min-height: 1.2em; }
 .lvl .stars .on { color: #f5b301; }
 .parent-note { color: var(--muted); font-size: .85rem; line-height: 1.4; margin: 0; padding-bottom: 6px; }
 .parent-note a { color: inherit; }
@@ -208,7 +212,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   <section id="home">
     <div class="hello">
       <h1>Sommen tot 20</h1>
-      <p>Plus en min. Kies een niveau en speel!</p>
+      <p>Kies een niveau en dan plus, min of allebei.</p>
     </div>
     <div class="timerpick">
       <h3>Timer</h3>
@@ -221,7 +225,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
       <small id="timerHelp"></small>
     </div>
     <div class="levels" id="levels"></div>
-    <p class="parent-note">Voor ouders: elk niveau geeft 10 sommen, uit een stapel die op dit toestel bewaard wordt, zodat alle sommen van een niveau aan bod komen voor er een terugkomt. Niveau 1: plus en min tot 10. Niveau 2: tot 20 zonder over de tien te gaan (bv. 10 + 7, 13 + 4, 20 − 10, 17 − 5). Niveau 3: plus over de tien (bv. 8 + 5). Niveau 4: min over de tien (bv. 13 − 5). Niveau 5: alles tot 20 door elkaar. Met het lampje verschijnen bolletjes als hulp. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Sterren worden op dit toestel bewaard. Splitsen oefenen? Dat kan in <a href="../">Splitskaartjes</a>.</p>
+    <p class="parent-note">Voor ouders: elk niveau geeft 10 sommen, uit een stapel die op dit toestel bewaard wordt, zodat alle sommen van een niveau aan bod komen voor er een terugkomt. Niveau 1: tot 10. Niveau 2: tien erbij of eraf (10 + 6, 16 − 6, 16 − 10). Niveau 3: tot 20 zonder over de tien te gaan (13 + 4, 18 − 3). Niveau 4: over de tien (8 + 5, 13 − 5). Niveau 5: alles tot 20 door elkaar. Elk niveau speel je met alleen plus (+), alleen min (−) of allebei (+ −), elk met eigen sterren. Met het lampje verschijnen bolletjes als hulp. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Sterren worden op dit toestel bewaard. Splitsen oefenen? Dat kan in <a href="../">Splitskaartjes</a>.</p>
   </section>
 
   <section id="play" hidden>
@@ -260,7 +264,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 // Whenever the app opens or comes back to the front, ask the server for the current version
 // (bypassing the cache) and reload once if it is newer than this copy.
 (() => {
-  const VERSION = "202612281900";
+  const VERSION = "202612281915";
   let busy = false;
   async function checkUpdate() {
     if (busy || !/^https?:/.test(location.protocol)) return;
@@ -291,21 +295,32 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   }
   // 1: plus and min up to 10, no sums with 0 in them
   const tot10 = (a, b, op) => a >= 1 && b >= 1 && (op === "+" ? a + b <= 10 : a <= 10 && b < a);
-  // 2: from 10 to 20 without crossing the ten: 10 + 7, 13 + 4, 15 + 5, 17 − 7, 18 − 3, 20 − 10
-  const zonderBrug = (a, b, op) => op === "+"
+  // 2: ten plus or minus a number, or a teen minus its ones or minus 10: 10 + 6, 4 + 10, 16 − 6, 16 − 10, 20 − 10
+  const metTien = (a, b, op) => op === "+"
+    ? b >= 1 && a >= 1 && (a === 10 || b === 10) && a + b <= 20
+    : a > 10 && a <= 20 && (b === 10 || (b === units(a) && b >= 1));
+  // 3: from 10 to 20 without crossing the ten, the other sums: 13 + 4, 15 + 5, 18 − 3, 19 − 12
+  const zonderBrug = (a, b, op) => !metTien(a, b, op) && (op === "+"
     ? a >= 1 && b >= 1 && a + b > 10 && a + b <= 20 && Math.max(a, b) >= 10 && units(a) + units(b) <= 10
-    : a > 10 && a <= 20 && b >= 1 && b < a && units(a) >= units(b);
-  // 3: plus across the ten with two numbers under 10: 8 + 5, 9 + 9
-  const brugPlus = (a, b, op) => op === "+" && a >= 2 && a <= 9 && b >= 2 && b <= 9 && a + b > 10;
-  // 4: min across the ten: 13 − 5, 11 − 2, 18 − 9
-  const brugMin = (a, b, op) => op === "-" && a > 10 && a < 20 && b >= 2 && b <= 9 && a - b < 10;
+    : a > 10 && a <= 20 && b >= 1 && b < a && units(a) >= units(b));
+  // 4: across the ten: plus with two numbers under 10 (8 + 5, 9 + 9), min from a teen (13 − 5, 11 − 2)
+  const brug = (a, b, op) => op === "+"
+    ? a >= 2 && a <= 9 && b >= 2 && b <= 9 && a + b > 10
+    : a > 10 && a < 20 && b >= 2 && b <= 9 && a - b < 10;
   const LEVELS = [
-    { id: "n1", tag: "Tot 10",            sub: "plus en min",    color: 1, ex: ["4 + 3", "9 − 5"],   pool: pool(tot10) },
-    { id: "n2", tag: "Tot 20",            sub: "zonder brug",    color: 2, ex: ["10 + 6", "17 − 4"], pool: pool(zonderBrug) },
-    { id: "n3", tag: "Over de tien +",    sub: "brug bij plus",  color: 3, ex: ["8 + 5", "7 + 6"],   pool: pool(brugPlus) },
-    { id: "n4", tag: "Over de tien −",    sub: "brug bij min",   color: 4, ex: ["13 − 5", "15 − 7"], pool: pool(brugMin) },
-    { id: "n5", tag: "Alles tot 20",      sub: "door elkaar",    color: 5, ex: ["9 + 6", "20 − 10"], pool: pool((a, b, op) => zonderBrug(a, b, op) || brugPlus(a, b, op) || brugMin(a, b, op)) },
+    { id: "n1", tag: "Tot 10",        sub: "kleine sommen",     color: 1, ex: ["4 + 3", "9 − 5"],   test: tot10 },
+    { id: "n2", tag: "Met tien",      sub: "tien erbij, eraf",  color: 2, ex: ["10 + 6", "16 − 6"], test: metTien },
+    { id: "n3", tag: "Tot 20",        sub: "zonder brug",       color: 3, ex: ["13 + 4", "18 − 3"], test: zonderBrug },
+    { id: "n4", tag: "Over de tien",  sub: "met brug",          color: 4, ex: ["8 + 5", "13 − 5"],  test: brug },
+    { id: "n5", tag: "Alles tot 20",  sub: "door elkaar",       color: 5, ex: ["9 + 6", "17 − 4"],  test: (a, b, op) => metTien(a, b, op) || zonderBrug(a, b, op) || brug(a, b, op) },
   ];
+  // every level can be played with only plus, only min, or both
+  const MODES = [
+    { id: "+",  label: "+",   name: "plus" },
+    { id: "-",  label: "−",   name: "min" },
+    { id: "+-", label: "+ −", name: "plus en min" },
+  ];
+  const poolOf = (L, mode) => pool((a, b, op) => mode.includes(op) && L.test(a, b, op));
   const ROUND = 10;
 
   const $ = id => document.getElementById(id);
@@ -365,18 +380,24 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   }
 
   // ---------- Home ----------
+  // a level tile: examples and name on top, then one button per mode (plus, min, both), each with its own stars
   function tile(L, n) {
-    const s = best[L.id] || 0;
-    const stars = `<span class="stars">${[1,2,3].map(i => `<span class="${i <= s ? "on" : ""}">★</span>`).join("")}</span>`;
-    return `<button class="lvl" data-level="${L.id}" style="background:var(--c-${L.color})" aria-label="Niveau ${n}: ${L.tag}, ${L.sub}">
+    const btn = M => {
+      const s = best[L.id + M.id] || 0;
+      return `<button class="opbtn" data-level="${L.id}" data-mode="${M.id}" aria-label="Niveau ${n}, ${L.tag}: ${M.name}">
+        <span class="sym">${M.label}</span>
+        <span class="stars">${[1,2,3].map(i => `<span class="${i <= s ? "on" : ""}">★</span>`).join("")}</span></button>`;
+    };
+    return `<div class="lvl" style="background:var(--c-${L.color})">
       <span class="badge">${n}</span>
       <span class="ex">${L.ex.map(e => `<span>${e} = <em>?</em></span>`).join("")}</span>
-      <span class="tag">${L.tag}</span><span class="sub">${L.sub}</span>${stars}</button>`;
+      <span class="tag">${L.tag}</span><span class="sub">${L.sub}</span>
+      <span class="ops">${MODES.map(btn).join("")}</span></div>`;
   }
   function renderHome() { $("levels").innerHTML = LEVELS.map((L, i) => tile(L, i + 1)).join(""); }
   $("levels").addEventListener("click", e => {
-    const b = e.target.closest(".lvl"); if (!b) return;
-    sfx.tap(); startLevel(b.dataset.level);
+    const b = e.target.closest(".opbtn"); if (!b) return;
+    sfx.tap(); startLevel(b.dataset.level, b.dataset.mode);
   });
 
   // ---------- Game ----------
@@ -389,16 +410,16 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     return a;
   }
   // deal 10 sums from a shuffled deck kept on this device, so every sum comes by before any repeats
-  function makeCards(L) {
-    const ok = new Set(L.pool);
-    let deck = store.get("sommen-deck-" + L.id, []).filter(k => ok.has(k));
+  function makeCards(L, mode) {
+    const all = poolOf(L, mode), ok = new Set(all), key = "sommen-deck-" + L.id + mode;
+    let deck = store.get(key, []).filter(k => ok.has(k));
     const out = [];
     while (out.length < ROUND) {
-      if (!deck.length) deck = shuffle(L.pool.filter(k => !out.includes(k)));
-      if (!deck.length) deck = shuffle([...L.pool]);
+      if (!deck.length) deck = shuffle(all.filter(k => !out.includes(k)));
+      if (!deck.length) deck = shuffle([...all]);
       out.push(deck.shift());
     }
-    store.set("sommen-deck-" + L.id, deck);
+    store.set(key, deck);
     return out.map(k => {
       const op = k.includes("+") ? "+" : "-";
       const [a, b] = k.split(op).map(Number);
@@ -407,9 +428,11 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   }
   const sign = op => op === "+" ? "+" : "−";
 
-  function startLevel(id) {
+  let mode = "+-";
+  function startLevel(id, m) {
     level = LEVELS.find(l => l.id === id) || LEVELS[0];
-    cards = makeCards(level); idx = 0; results = [];
+    mode = MODES.some(M => M.id === m) ? m : "+-";
+    cards = makeCards(level, mode); idx = 0; results = [];
     show("play"); renderCard();
   }
   function show(which) {
@@ -560,7 +583,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     const good = n("good"), slow = n("slow"), help = n("help"), bad = n("bad");
     const ratio = good / cards.length;
     const stars = ratio >= .9 ? 3 : ratio >= .6 ? 2 : 1;
-    if (stars > (best[level.id] || 0)) { best[level.id] = stars; store.set("sommen-best", best); }
+    if (stars > (best[level.id + mode] || 0)) { best[level.id + mode] = stars; store.set("sommen-best", best); }
     $("doneTitle").textContent = stars === 3 ? "Fantastisch!" : stars === 2 ? "Goed gedaan!" : "Flink gewerkt!";
     $("bigstars").innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "on" : ""}" style="animation-delay:${i * .25}s">★</span>`).join("");
     const avg = cards.reduce((a, c) => a + (c.ms || 0), 0) / cards.length;
@@ -606,7 +629,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   // ---------- Wiring ----------
   $("btnHome").onclick = () => { sfx.tap(); clearTimeout(lateTimer); show("home"); };
   $("btnDoneHome").onclick = () => { sfx.tap(); show("home"); };
-  $("btnAgain").onclick = () => { sfx.tap(); startLevel(level.id); };
+  $("btnAgain").onclick = () => { sfx.tap(); startLevel(level.id, mode); };
   $("btnSound").onclick = () => { soundOn = !soundOn; store.set("sommen-sound", soundOn); drawSoundIcon(); sfx.tap(); };
 
   buildPad(); drawSoundIcon(); drawTimerPick(); renderHome();
