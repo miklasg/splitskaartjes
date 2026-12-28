@@ -98,6 +98,8 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .timerpick small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 8px 2px 0; font-size: .9rem; line-height: 1.35; color: var(--muted); min-height: 2.7em; }
 .timerpick small b { color: var(--ink); font-weight: 700; }
 .timerpick .hk { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.timerpick .h3b { margin-top: 12px; }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .timerpick .hk i { width: 11px; height: 11px; border-radius: 50%; }
 
 /* ---------- Play ---------- */
@@ -154,6 +156,15 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .frame b.x { box-shadow: none; }
 .frame b.gone { background: color-mix(in srgb, var(--dot-a) 30%, transparent); box-shadow: none; }
 .frame b.gone::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--bad); transform: rotate(-45deg); border-radius: 2px; }
+/* hint: a split card that shows how to split one number, with the two steps beside it */
+.splithelp { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.splithelp svg { width: 150px; height: 114px; }
+.splithelp svg rect.b { fill: var(--box); stroke: var(--line); stroke-width: 2; }
+.splithelp svg line { stroke: var(--line); stroke-width: 2; }
+.splithelp svg text { fill: #23303a; font-family: var(--font-num); font-size: 15px; font-weight: 700; text-anchor: middle; }
+.splithelp svg .q { fill: var(--accent); }
+.splithelp .steps { display: flex; flex-direction: column; gap: 4px; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.splithelp .steps em { font-style: normal; color: var(--accent); }
 .stage.hinting .feedback { height: 34px; font-size: 1.4rem; }
 .stage.hinting .feedback:empty { height: 0; }
 .stage.hinting .timer { display: none; }
@@ -223,9 +234,14 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
         <button role="radio" data-mode="5">5 sec</button>
       </div>
       <small id="timerHelp"></small>
+      <h3 class="h3b">Hulp bij het lampje</h3>
+      <div class="seg two" id="helpSeg" role="radiogroup" aria-label="Hulp bij het lampje">
+        <button role="radio" data-help="dots">Bolletjes</button>
+        <button role="radio" data-help="split">Splitskaartje</button>
+      </div>
     </div>
     <div class="levels" id="levels"></div>
-    <p class="parent-note">Voor ouders: elk niveau geeft 10 sommen, uit een stapel die op dit toestel bewaard wordt, zodat alle sommen van een niveau aan bod komen voor er een terugkomt. Niveau 1: tot 10. Niveau 2: tien erbij of eraf (10 + 6, 16 − 6, 16 − 10). Niveau 3: tot 20 zonder over de tien te gaan (13 + 4, 18 − 3). Niveau 4: over de tien (8 + 5, 13 − 5). Niveau 5: alles tot 20 door elkaar. Elk niveau speel je met alleen plus (+), alleen min (−) of allebei (+ −), elk met eigen sterren. Met het lampje verschijnen bolletjes als hulp. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Sterren worden op dit toestel bewaard. Splitsen oefenen? Dat kan in <a href="../">Splitskaartjes</a>.</p>
+    <p class="parent-note">Voor ouders: elk niveau geeft 10 sommen, uit een stapel die op dit toestel bewaard wordt, zodat alle sommen van een niveau aan bod komen voor er een terugkomt. Niveau 1: tot 10. Niveau 2: tien erbij of eraf (10 + 6, 16 − 6, 16 − 10). Niveau 3: tot 20 zonder over de tien te gaan (13 + 4, 18 − 3). Niveau 4: over de tien (8 + 5, 13 − 5). Niveau 5: alles tot 20 door elkaar. Elk niveau speel je met alleen plus (+), alleen min (−) of allebei (+ −), elk met eigen sterren. Met het lampje verschijnt hulp: bolletjes in tienkaders, of een splitskaartje dat toont hoe je via 10 rekent (bv. 8 + 5: splits 5 in 2 en 3, 8 + 2 = 10, 10 + 3 = 13). Kies dat bij "Hulp bij het lampje". Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Sterren worden op dit toestel bewaard. Splitsen oefenen? Dat kan in <a href="../">Splitskaartjes</a>.</p>
   </section>
 
   <section id="play" hidden>
@@ -264,7 +280,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 // Whenever the app opens or comes back to the front, ask the server for the current version
 // (bypassing the cache) and reload once if it is newer than this copy.
 (() => {
-  const VERSION = "202612281915";
+  const VERSION = "202612281930";
   let busy = false;
   async function checkUpdate() {
     if (busy || !/^https?:/.test(location.protocol)) return;
@@ -347,6 +363,13 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     $("timerSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b.dataset.mode === timerMode));
     $("timerHelp").innerHTML = HELP[timerMode];
   }
+  // What the hint key shows: dots in ten-frames, or a split card ("dots" or "split")
+  let helpMode = store.get("sommen-help", "dots");
+  function drawHelpPick() { $("helpSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b.dataset.help === helpMode)); }
+  $("helpSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    helpMode = b.dataset.help; store.set("sommen-help", helpMode); drawHelpPick(); sfx.tap();
+  });
   $("timerSeg").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     timerMode = b.dataset.mode; store.set("sommen-timermode", timerMode); drawTimerPick(); sfx.tap();
@@ -503,7 +526,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     const b = e.target.closest(".key"); if (!b || locked) return;
     const k = b.dataset.k;
     if (k === "go") { answeredAt = performance.now(); return check(); }
-    if (k === "hint") { sfx.tap(); return showDots(); }
+    if (k === "hint") { sfx.tap(); return showHelp(); }
     if (k === "back") { sfx.tap(); answer = answer.slice(0, -1); return paintAnswer(); }
     sfx.tap(); typeDigit(k);
   });
@@ -550,8 +573,44 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
       fb.className = "feedback no"; fb.textContent = "Probeer nog eens";
       locked = true;
       setTimeout(() => { answer = ""; paintAnswer(); locked = false; }, 700);
-      if (tries >= 2) showDots();
+      if (tries >= 2) showHelp();
     }
+  }
+
+  function showHelp() {
+    if (helpMode === "split") showSplit(); else showDots();
+    $("play").querySelector(".stage").classList.add("hinting");
+    if (results[idx] !== "bad") results[idx] = "help";
+  }
+
+  // A split card as help. A sum within one split (4 + 3, 9 − 5, 10 + 6, 16 − 6) is shown as that split,
+  // with the answer as the empty box. Otherwise one number is split so the sum goes via 10, and the two steps
+  // are written next to the card: 8 + 5 → split 5 in 2 and 3: 8 + 2 = 10, 10 + 3 = ?
+  function splitHelp(c) {
+    const { a, b, op } = c, u = n => n % 10, Q = "?";
+    if (op === "+") {
+      if (a + b <= 10 || a === 10 || b === 10) return { card: [Q, a, b] };
+      if (a < 10 && b < 10) { const l = 10 - a; return { card: [b, l, b - l], steps: [`${a} + ${l} = 10`, `10 + ${b - l} = ${Q}`] }; }
+      const [t, o] = a >= 10 ? [a, b] : [b, a];
+      return { card: [t, 10, u(t)], steps: [`${u(t)} + ${o} = ${u(t) + o}`, `10 + ${u(t) + o} = ${Q}`] };
+    }
+    if (a <= 10 || b === 10 || b === u(a)) return { card: [a, b, Q] };
+    if (a === 20 && b < 10) return { card: [20, 10, 10], steps: [`10 − ${b} = ${10 - b}`, `10 + ${10 - b} = ${Q}`] };
+    if (b < 10 && u(a) < b) { const l = u(a); return { card: [b, l, b - l], steps: [`${a} − ${l} = 10`, `10 − ${b - l} = ${Q}`] }; }
+    if (b < 10) return { card: [a, 10, u(a)], steps: [`${u(a)} − ${b} = ${u(a) - b}`, `10 + ${u(a) - b} = ${Q}`] };
+    return { card: [b, 10, u(b)], steps: [`${a} − 10 = ${a - 10}`, `${a - 10} − ${u(b)} = ${Q}`] };
+  }
+  function showSplit() {
+    const { card: [t, l, r], steps } = splitHelp(cards[idx]);
+    const txt = (x, y, v) => v === "?" ? `<text x="${x}" y="${y}" class="q">?</text>` : `<text x="${x}" y="${y}">${v}</text>`;
+    const box = (x, y, v) => `<rect class="b" x="${x}" y="${y}" width="30" height="22"${v === "?" ? ' style="fill:none;stroke:var(--accent);stroke-dasharray:4 3"' : ""}/>`;
+    const svg = `<svg viewBox="0 0 92 70" aria-label="Splitskaartje: ${t} is ${l} en ${r}">
+      <rect x="0" y="0" width="92" height="70" rx="4" style="fill:var(--c-1)"/>
+      <line x1="46" y1="24" x2="22" y2="44"/><line x1="46" y1="24" x2="70" y2="44"/>
+      ${box(31, 3, t)}${box(6, 44, l)}${box(56, 44, r)}
+      ${txt(46, 20, t)}${txt(21, 61, l)}${txt(71, 61, r)}</svg>`;
+    const st = steps ? `<div class="steps">${steps.map(x => `<span>${x.replace("?", "<em>?</em>")}</span>`).join("")}</div>` : "";
+    $("dots").innerHTML = `<div class="splithelp">${svg}${st}</div>`;
   }
 
   // Dots in ten-frames, filled one frame after the other so crossing the ten is visible.
@@ -567,8 +626,6 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
       frames.push(`<div class="frame">${html}</div>`);
     }
     $("dots").innerHTML = frames.join("");
-    $("play").querySelector(".stage").classList.add("hinting");
-    if (results[idx] !== "bad") results[idx] = "help";
   }
 
   function next() {
@@ -632,7 +689,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
   $("btnAgain").onclick = () => { sfx.tap(); startLevel(level.id, mode); };
   $("btnSound").onclick = () => { soundOn = !soundOn; store.set("sommen-sound", soundOn); drawSoundIcon(); sfx.tap(); };
 
-  buildPad(); drawSoundIcon(); drawTimerPick(); renderHome();
+  buildPad(); drawSoundIcon(); drawTimerPick(); drawHelpPick(); renderHome();
 })();
 </script>
 </body>
