@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sommen">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<title>Sommen tot 20</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;800&display=swap">
+<style>
+/* Layout: one-screen app, same look as Splitskaartjes. Home = level tiles; play = the sum on top, a big number pad below. */
+:root {
+  --bg: #e9f1f7;
+  --card: #cfe0ea;
+  --box: #ffffff;
+  --ink: #23303a;
+  --muted: #5d7280;
+  --line: #2b3a44;
+  --accent: #f2a03d;
+  --good: #3aa565;
+  --good-soft: #d5f0df;
+  --bad: #e0614f;
+  --dot-a: #3d7fd6;
+  --dot-b: #f2a03d;
+  --key: #ffffff;
+  --key-shadow: #b9cbd7;
+  --font-num: "Andika", "Comic Sans MS", system-ui, sans-serif;
+  --font-head: "Baloo 2", "Andika", system-ui, sans-serif;
+  --c-1: #d3e7f5; --c-2: #a9d382; --c-3: #f2da7e; --c-4: #f2aca2; --c-5: #c3aee8;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #17222b; --card: #2b4352; --box: #f4f8fb; --ink: #e8f0f5; --muted: #9fb3c0; --line: #c9d8e2;
+  --accent: #f5ab4f; --good: #4cc27c; --good-soft: #234b33; --bad: #ef7a69; --dot-a: #6ea6f0; --dot-b: #f5ab4f;
+  --key: #26394a; --key-shadow: #0d151b; color-scheme: dark;
+  --c-1: #3b5b6e; --c-2: #34522c; --c-3: #5a4c17; --c-4: #5e302c; --c-5: #46345f; } }
+
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-num);
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.app {
+  height: 100%; display: flex; flex-direction: column; box-sizing: border-box;
+  max-width: 560px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- Home ---------- */
+#home { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; flex: 1; }
+.hello h1 { font-family: var(--font-head); font-weight: 800; font-size: 2rem; margin: 4px 0 0; line-height: 1; }
+.hello p { margin: 2px 0 0; color: var(--muted); font-size: 1rem; }
+.levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-bottom: 8px; }
+.lvl {
+  position: relative; border-radius: 18px; padding: 14px 10px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: 0 4px 0 var(--key-shadow); transition: transform .1s;
+}
+.lvl:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.lvl:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--key-shadow); }
+.lvl .badge {
+  position: absolute; top: 8px; left: 10px;
+  font-family: var(--font-head); font-weight: 700; font-size: .8rem; line-height: 1.5;
+  color: var(--muted); background: color-mix(in srgb, var(--key) 55%, transparent); border-radius: 99px; padding: 0 7px;
+}
+.lvl .ex { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.lvl .ex span { background: var(--box); color: #23303a; border: 2px solid var(--line); border-radius: 4px; padding: 0 8px;
+  font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lvl .ex span em { font-style: normal; color: var(--accent); }
+.lvl .tag { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+.lvl .sub { font-size: .85rem; color: var(--muted); margin-top: -3px; }
+.lvl .stars { font-size: 1.2rem; letter-spacing: 2px; color: var(--muted); min-height: 1.4em; }
+.lvl .stars .on { color: #f5b301; }
+.parent-note { color: var(--muted); font-size: .85rem; line-height: 1.4; margin: 0; padding-bottom: 6px; }
+.parent-note a { color: inherit; }
+
+/* timer choice on home */
+.timerpick { background: var(--key); border-radius: 18px; padding: 10px 12px 12px; box-shadow: 0 4px 0 var(--key-shadow); }
+.timerpick h3 { margin: 0 0 8px 2px; font-family: var(--font-head); font-weight: 800; font-size: 1.15rem; }
+.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.seg button { min-height: 52px; border-radius: 12px; padding: 4px 6px; background: var(--bg); font-weight: 700; font-size: 1rem; line-height: 1.15; box-shadow: inset 0 0 0 2px var(--key-shadow); }
+.seg button[aria-checked="true"] { background: var(--good); color: #fff; box-shadow: none; }
+.timerpick small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 8px 2px 0; font-size: .9rem; line-height: 1.35; color: var(--muted); min-height: 2.7em; }
+.timerpick small b { color: var(--ink); font-weight: 700; }
+.timerpick .hk { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.timerpick .hk i { width: 11px; height: 11px; border-radius: 50%; }
+
+/* ---------- Play ---------- */
+#play { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
+.topbar { display: flex; align-items: center; gap: 10px; }
+.iconbtn {
+  width: 52px; height: 52px; border-radius: 16px; background: var(--key);
+  box-shadow: 0 3px 0 var(--key-shadow); display: grid; place-items: center; flex: none;
+}
+.iconbtn svg { width: 28px; height: 28px; stroke: var(--ink); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.progress { flex: 1; display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
+.progress i { width: 16px; height: 16px; border-radius: 50%; background: var(--key); box-shadow: inset 0 0 0 2px var(--key-shadow); }
+.progress i.done { background: var(--good); box-shadow: none; }
+.progress i.slow { background: var(--accent); box-shadow: none; }
+.progress i.bad { background: var(--bad); box-shadow: none; }
+.progress i.now { box-shadow: inset 0 0 0 3px var(--accent); }
+
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; overflow: hidden; }
+.stage > * { flex-shrink: 0; }
+.sumcard {
+  background: var(--card); border-radius: 12px; padding: 22px 16px;
+  width: min(100%, 420px); box-sizing: border-box;
+  box-shadow: 0 6px 0 var(--key-shadow); transition: background .3s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: clamp(2.6rem, 11vw, 4rem); font-weight: 700; line-height: 1; color: #23303a;
+  font-variant-numeric: tabular-nums;
+}
+.sumcard .op { color: #23303a; opacity: .8; }
+.box {
+  min-width: 1.9em; height: 1.45em; padding: 0 .12em; background: var(--box); border: 2.5px solid var(--line);
+  display: grid; place-items: center; box-sizing: border-box; border-radius: 4px;
+}
+.box.ask { border: 4px dashed var(--accent); }
+.box.ask.filled { border-style: solid; }
+.box.ask:not(.filled) .cursor { width: 4px; height: .9em; background: var(--accent); border-radius: 2px; animation: blink 1s steps(2) infinite; }
+.box.good { border-color: var(--good); border-style: solid; background: var(--good-soft); color: var(--ink); }
+.box.bad { border-color: var(--bad); border-style: solid; }
+@keyframes blink { 50% { opacity: 0; } }
+.shake { animation: shake .45s; }
+@keyframes shake { 20%{transform:translateX(-10px)} 40%{transform:translateX(9px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(4px)} }
+.pop { animation: pop .5s; }
+@keyframes pop { 40% { transform: scale(1.06) rotate(-2deg); } }
+
+.feedback { height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--font-head); font-weight: 800; font-size: 1.7rem; }
+.feedback.ok { color: var(--good); }
+.feedback.no { color: var(--bad); }
+
+/* hint: dots in ten-frames. Plus: blue = first number, orange = second. Min: the dots that go away are crossed out. */
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: 330px; }
+.frame { display: grid; grid-template-columns: repeat(5, 22px); gap: 4px; padding: 5px; border: 2px solid var(--key-shadow); border-radius: 8px; }
+.frame b { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); position: relative; }
+.frame b.a { background: var(--dot-a); box-shadow: none; }
+.frame b.b { background: var(--dot-b); box-shadow: none; }
+.frame b.x { box-shadow: none; }
+.frame b.gone { background: color-mix(in srgb, var(--dot-a) 30%, transparent); box-shadow: none; }
+.frame b.gone::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; margin-top: -1.5px; background: var(--bad); transform: rotate(-45deg); border-radius: 2px; }
+.stage.hinting .feedback { height: 34px; font-size: 1.4rem; }
+.stage.hinting .feedback:empty { height: 0; }
+.stage.hinting .timer { display: none; }
+
+.pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; padding-bottom: 4px; }
+.key {
+  height: 64px; border-radius: 16px; background: var(--key); font-size: 2.2rem; font-weight: 700;
+  box-shadow: 0 4px 0 var(--key-shadow); transition: transform .06s; display: grid; place-items: center;
+}
+.key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--key-shadow); }
+.key svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.key.go { background: var(--good); color: #fff; box-shadow: 0 4px 0 #22764a; grid-row: span 2; height: auto; }
+.key.hint { color: var(--accent); }
+.key.go:disabled { opacity: .45; }
+
+/* timer bar */
+.timer { margin-top: 8px; width: min(100%, 330px); height: 12px; border-radius: 99px; background: var(--key); box-shadow: inset 0 0 0 2px var(--key-shadow); overflow: hidden; }
+.timer i { display: block; height: 100%; width: 100%; background: var(--good); border-radius: 99px; transform-origin: left; }
+.timer.run i { transform: scaleX(0); transition: transform var(--limit, 3s) linear; }
+.timer.late i { transform: scaleX(1); background: var(--accent); transition: none; }
+.timer.stop i { transition: none; }
+
+/* ---------- End of round ---------- */
+#done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 16px; text-align: center; overflow-y: auto; padding-top: 12px; }
+#done h2 { font-family: var(--font-head); font-weight: 800; font-size: 2.6rem; margin: 0; }
+.bigstars { font-size: 3.6rem; letter-spacing: 6px; color: var(--key-shadow); }
+.bigstars .on { color: #f5b301; display: inline-block; animation: pop .6s backwards; }
+.score { font-size: 1.4rem; color: var(--muted); }
+.actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.bigbtn { height: 72px; padding: 0 26px; border-radius: 20px; font-family: var(--font-head); font-weight: 800; font-size: 1.4rem;
+  display: flex; align-items: center; gap: 10px; background: var(--key); box-shadow: 0 4px 0 var(--key-shadow); }
+.bigbtn.primary { background: var(--good); color: #fff; box-shadow: 0 4px 0 #22764a; }
+.bigbtn svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 1rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 50%; }
+.overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; width: 100%; padding-bottom: 8px; }
+.res { border-radius: 12px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--key); box-shadow: inset 0 0 0 4px var(--rc); }
+.res .q { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.res .q b { color: var(--rc); }
+.res .was { font-size: .8rem; color: var(--muted); min-height: 1.1em; }
+.res .was s { color: var(--bad); }
+.res .ms { font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+
+@media (max-height: 700px) {
+  .sumcard { padding: 16px 12px; font-size: clamp(2.2rem, 10vw, 3.2rem); }
+  .key { height: 54px; font-size: 1.9rem; }
+  .frame { grid-template-columns: repeat(5, 18px); } .frame b { width: 18px; height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="home">
+    <div class="hello">
+      <h1>Sommen tot 20</h1>
+      <p>Plus en min. Kies een niveau en speel!</p>
+    </div>
+    <div class="timerpick">
+      <h3>Timer</h3>
+      <div class="seg" id="timerSeg" role="radiogroup" aria-label="Timer">
+        <button role="radio" data-mode="off">Geen timer</button>
+        <button role="radio" data-mode="track">Tijd meten</button>
+        <button role="radio" data-mode="3">3 sec</button>
+        <button role="radio" data-mode="5">5 sec</button>
+      </div>
+      <small id="timerHelp"></small>
+    </div>
+    <div class="levels" id="levels"></div>
+    <p class="parent-note">Voor ouders: elk niveau geeft 10 sommen, uit een stapel die op dit toestel bewaard wordt, zodat alle sommen van een niveau aan bod komen voor er een terugkomt. Niveau 1: plus en min tot 10. Niveau 2: tot 20 zonder over de tien te gaan (bv. 10 + 7, 13 + 4, 20 − 10, 17 − 5). Niveau 3: plus over de tien (bv. 8 + 5). Niveau 4: min over de tien (bv. 13 − 5). Niveau 5: alles tot 20 door elkaar. Met het lampje verschijnen bolletjes als hulp. Groen = (snel) juist, oranje = juist maar te traag of met hulp, rood = fout. Sterren worden op dit toestel bewaard. Splitsen oefenen? Dat kan in <a href="../">Splitskaartjes</a>.</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="topbar">
+      <button class="iconbtn" id="btnHome" aria-label="Terug naar start"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <div class="progress" id="progress"></div>
+      <button class="iconbtn" id="btnSound" aria-label="Geluid aan of uit"><svg viewBox="0 0 24 24" id="soundIcon"></svg></button>
+    </div>
+    <div class="stage">
+      <div class="sumcard" id="card">
+        <span id="nA"></span><span class="op" id="nOp"></span><span id="nB"></span><span class="op">=</span><span class="box ask" id="bAns"></span>
+      </div>
+      <div class="timer" id="timer"><i></i></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="pad" id="pad"></div>
+  </section>
+
+  <section id="done" hidden>
+    <h2 id="doneTitle">Super!</h2>
+    <div class="bigstars" id="bigstars"></div>
+    <div class="score" id="score"></div>
+    <div class="actions">
+      <button class="bigbtn" id="btnDoneHome"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Start</button>
+      <button class="bigbtn primary" id="btnAgain"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg>Nog eens</button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="overview" id="overview"></div>
+  </section>
+</div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+// Self-update: the home-screen app on an iPad can keep an old copy open for days.
+// Whenever the app opens or comes back to the front, ask the server for the current version
+// (bypassing the cache) and reload once if it is newer than this copy.
+(() => {
+  const VERSION = "202612281900";
+  let busy = false;
+  async function checkUpdate() {
+    if (busy || !/^https?:/.test(location.protocol)) return;
+    busy = true;
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      const { v } = await r.json();
+      if (v && v !== VERSION && new URLSearchParams(location.search).get("v") !== v)
+        location.replace(location.pathname + "?v=" + v);
+    } catch {}
+    busy = false;
+  }
+  checkUpdate();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+  window.addEventListener("pageshow", checkUpdate);
+})();
+</script>
+<script>
+(() => {
+  // ---------- Niveaus ----------
+  // A sum is a key "a+b" or "a-b". Every level lists all its sums; a round deals 10 of them.
+  const units = n => n % 10;
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  function pool(test) {
+    const out = [];
+    for (const a of range(0, 20)) for (const b of range(0, 20)) for (const op of "+-") if (test(a, b, op)) out.push(a + op + b);
+    return out;
+  }
+  // 1: plus and min up to 10, no sums with 0 in them
+  const tot10 = (a, b, op) => a >= 1 && b >= 1 && (op === "+" ? a + b <= 10 : a <= 10 && b < a);
+  // 2: from 10 to 20 without crossing the ten: 10 + 7, 13 + 4, 15 + 5, 17 − 7, 18 − 3, 20 − 10
+  const zonderBrug = (a, b, op) => op === "+"
+    ? a >= 1 && b >= 1 && a + b > 10 && a + b <= 20 && Math.max(a, b) >= 10 && units(a) + units(b) <= 10
+    : a > 10 && a <= 20 && b >= 1 && b < a && units(a) >= units(b);
+  // 3: plus across the ten with two numbers under 10: 8 + 5, 9 + 9
+  const brugPlus = (a, b, op) => op === "+" && a >= 2 && a <= 9 && b >= 2 && b <= 9 && a + b > 10;
+  // 4: min across the ten: 13 − 5, 11 − 2, 18 − 9
+  const brugMin = (a, b, op) => op === "-" && a > 10 && a < 20 && b >= 2 && b <= 9 && a - b < 10;
+  const LEVELS = [
+    { id: "n1", tag: "Tot 10",            sub: "plus en min",    color: 1, ex: ["4 + 3", "9 − 5"],   pool: pool(tot10) },
+    { id: "n2", tag: "Tot 20",            sub: "zonder brug",    color: 2, ex: ["10 + 6", "17 − 4"], pool: pool(zonderBrug) },
+    { id: "n3", tag: "Over de tien +",    sub: "brug bij plus",  color: 3, ex: ["8 + 5", "7 + 6"],   pool: pool(brugPlus) },
+    { id: "n4", tag: "Over de tien −",    sub: "brug bij min",   color: 4, ex: ["13 − 5", "15 − 7"], pool: pool(brugMin) },
+    { id: "n5", tag: "Alles tot 20",      sub: "door elkaar",    color: 5, ex: ["9 + 6", "20 − 10"], pool: pool((a, b, op) => zonderBrug(a, b, op) || brugPlus(a, b, op) || brugMin(a, b, op)) },
+  ];
+  const ROUND = 10;
+
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  // keys start with "sommen-": Splitskaartjes lives on the same web address and keeps its own
+  let best = store.get("sommen-best", {});
+  let soundOn = store.get("sommen-sound", true);
+  // Timer mode: "off", "track" (no limit, times shown at the end), "3" or "5" seconds
+  let timerMode = store.get("sommen-timermode", "5");
+  const hasLimit = () => timerMode === "3" || timerMode === "5";
+  const showTimes = () => timerMode !== "off";
+  const limitMs = () => +timerMode * 1000;
+  const dot = (c, t) => `<span class="hk"><i style="background:var(--${c})"></i>${t}</span>`;
+  const HELP = {
+    off: `<b>Zonder tijd.</b> ${dot("good", "juist")}${dot("accent", "met hulp")}${dot("bad", "fout")}`,
+    track: `<b>Geen limiet, tijden op het einde.</b> ${dot("good", "juist")}${dot("accent", "met hulp")}${dot("bad", "fout")}`,
+    "3": `<b>Binnen 3 seconden.</b> ${dot("good", "op tijd")}${dot("accent", "te traag of hulp")}${dot("bad", "fout")}`,
+    "5": `<b>Binnen 5 seconden.</b> ${dot("good", "op tijd")}${dot("accent", "te traag of hulp")}${dot("bad", "fout")}`,
+  };
+  function drawTimerPick() {
+    $("timerSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b.dataset.mode === timerMode));
+    $("timerHelp").innerHTML = HELP[timerMode];
+  }
+  $("timerSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    timerMode = b.dataset.mode; store.set("sommen-timermode", timerMode); drawTimerPick(); sfx.tap();
+  });
+
+  // ---------- Sound ----------
+  let ac = null;
+  function tone(freq, t0, dur, type = "sine", vol = 0.18) {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      const s = ac.currentTime + t0;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(vol, s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      o.connect(g).connect(ac.destination); o.start(s); o.stop(s + dur + 0.05);
+    } catch {}
+  }
+  const sfx = {
+    tap: () => tone(660, 0, 0.08, "triangle", 0.08),
+    good: () => { tone(523, 0, .15); tone(659, .1, .15); tone(784, .2, .3); },
+    bad: () => { tone(300, 0, .18, "triangle"); tone(240, .15, .25, "triangle"); },
+    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .12, .25, "triangle", .15)),
+  };
+  function drawSoundIcon() {
+    $("soundIcon").innerHTML = soundOn
+      ? '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>'
+      : '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>';
+  }
+
+  // ---------- Home ----------
+  function tile(L, n) {
+    const s = best[L.id] || 0;
+    const stars = `<span class="stars">${[1,2,3].map(i => `<span class="${i <= s ? "on" : ""}">★</span>`).join("")}</span>`;
+    return `<button class="lvl" data-level="${L.id}" style="background:var(--c-${L.color})" aria-label="Niveau ${n}: ${L.tag}, ${L.sub}">
+      <span class="badge">${n}</span>
+      <span class="ex">${L.ex.map(e => `<span>${e} = <em>?</em></span>`).join("")}</span>
+      <span class="tag">${L.tag}</span><span class="sub">${L.sub}</span>${stars}</button>`;
+  }
+  function renderHome() { $("levels").innerHTML = LEVELS.map((L, i) => tile(L, i + 1)).join(""); }
+  $("levels").addEventListener("click", e => {
+    const b = e.target.closest(".lvl"); if (!b) return;
+    sfx.tap(); startLevel(b.dataset.level);
+  });
+
+  // ---------- Game ----------
+  // results[i]: "good" (right first time, in time), "slow" (right first time, too slow),
+  // "help" (used the hint, no wrong answer), "bad" (a wrong answer)
+  let level, cards, idx, answer, tries, results, firstWrong, t0, lateTimer, locked = false, answeredAt = 0;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  // deal 10 sums from a shuffled deck kept on this device, so every sum comes by before any repeats
+  function makeCards(L) {
+    const ok = new Set(L.pool);
+    let deck = store.get("sommen-deck-" + L.id, []).filter(k => ok.has(k));
+    const out = [];
+    while (out.length < ROUND) {
+      if (!deck.length) deck = shuffle(L.pool.filter(k => !out.includes(k)));
+      if (!deck.length) deck = shuffle([...L.pool]);
+      out.push(deck.shift());
+    }
+    store.set("sommen-deck-" + L.id, deck);
+    return out.map(k => {
+      const op = k.includes("+") ? "+" : "-";
+      const [a, b] = k.split(op).map(Number);
+      return { a, b, op, ans: op === "+" ? a + b : a - b };
+    });
+  }
+  const sign = op => op === "+" ? "+" : "−";
+
+  function startLevel(id) {
+    level = LEVELS.find(l => l.id === id) || LEVELS[0];
+    cards = makeCards(level); idx = 0; results = [];
+    show("play"); renderCard();
+  }
+  function show(which) {
+    ["home", "play", "done"].forEach(s => $(s).hidden = s !== which);
+    if (which === "home") renderHome();
+  }
+  function renderProgress() {
+    $("progress").innerHTML = cards.map((_, i) =>
+      `<i class="${i < idx ? ({ good: "done", slow: "slow", help: "slow", bad: "bad" })[results[i]] : ""}${i === idx ? " now" : ""}"></i>`).join("");
+  }
+  function renderCard() {
+    const c = cards[idx];
+    answer = ""; tries = 0; firstWrong = null;
+    $("feedback").textContent = ""; $("feedback").className = "feedback";
+    $("dots").innerHTML = "";
+    $("play").querySelector(".stage").classList.remove("hinting");
+    $("card").style.background = `var(--c-${level.color})`;
+    $("nA").textContent = c.a; $("nOp").textContent = sign(c.op); $("nB").textContent = c.b;
+    $("bAns").className = "box ask";
+    paintAnswer(); renderProgress();
+    $("card").classList.remove("pop");
+    locked = false;
+    startTimer();
+  }
+  function startTimer() {
+    clearTimeout(lateTimer);
+    const tm = $("timer");
+    tm.hidden = !hasLimit(); tm.className = "timer";
+    tm.style.setProperty("--limit", timerMode + "s");
+    t0 = performance.now();
+    if (!hasLimit()) return;
+    void tm.offsetWidth; tm.className = "timer run";
+    lateTimer = setTimeout(() => { tm.className = "timer late"; }, limitMs());
+  }
+  function stopTimer() {
+    clearTimeout(lateTimer);
+    const tm = $("timer");
+    if (tm.classList.contains("run")) {
+      const k = Math.max(0, 1 - (performance.now() - t0) / limitMs());
+      tm.className = "timer stop"; tm.firstElementChild.style.transform = `scaleX(${k})`;
+      requestAnimationFrame(() => tm.firstElementChild.style.transform = "");
+    }
+  }
+  function paintAnswer() {
+    const el = $("bAns");
+    el.classList.toggle("filled", answer !== "");
+    el.innerHTML = answer === "" ? '<span class="cursor"></span>' : answer;
+    $("go").disabled = answer === "";
+  }
+
+  // number pad: 7 8 9 back | 4 5 6 go | 1 2 3 (go) | hint 0 0
+  function buildPad() {
+    const pad = $("pad");
+    const mk = k => {
+      const b = document.createElement("button");
+      b.className = "key"; b.dataset.k = k;
+      if (k === "back") { b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6h11v12H9l-6-6z"/><path d="M12 10l4 4M16 10l-4 4"/></svg>'; b.setAttribute("aria-label", "Wissen"); }
+      else if (k === "go") { b.classList.add("go"); b.id = "go"; b.innerHTML = '<svg viewBox="0 0 24 24" style="width:42px;height:42px"><path d="M4 12.5l5 5L20 6.5"/></svg>'; b.setAttribute("aria-label", "Klaar"); }
+      else if (k === "hint") { b.classList.add("hint"); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>'; b.setAttribute("aria-label", "Hulp: toon bolletjes"); }
+      else b.textContent = k;
+      return b;
+    };
+    pad.innerHTML = "";
+    ["7","8","9","back","4","5","6","go","1","2","3","hint"].forEach(k => pad.appendChild(mk(k)));
+    const z = mk("0"); z.style.gridColumn = "span 2"; pad.appendChild(z);
+  }
+  $("pad").addEventListener("click", e => {
+    const b = e.target.closest(".key"); if (!b || locked) return;
+    const k = b.dataset.k;
+    if (k === "go") { answeredAt = performance.now(); return check(); }
+    if (k === "hint") { sfx.tap(); return showDots(); }
+    if (k === "back") { sfx.tap(); answer = answer.slice(0, -1); return paintAnswer(); }
+    sfx.tap(); typeDigit(k);
+  });
+  // Once the answer has as many digits as the right answer (1 for 7, 2 for 13), it is checked by itself.
+  // The check key is still there for e.g. a "9" typed when the answer is 13.
+  function typeDigit(k) {
+    if (answer.length >= 2) answer = k; else answer = (answer === "0" ? k : answer + k);
+    clearMark(); paintAnswer();
+    if (answer.length >= String(cards[idx].ans).length) {
+      answeredAt = performance.now(); locked = true;
+      setTimeout(() => { locked = false; check(); }, 250);
+    }
+  }
+  document.addEventListener("keydown", e => {
+    if ($("play").hidden || locked) return;
+    if (/^[0-9]$/.test(e.key)) typeDigit(e.key);
+    else if (e.key === "Backspace") { answer = answer.slice(0, -1); paintAnswer(); }
+    else if (e.key === "Enter") { answeredAt = performance.now(); check(); }
+  });
+  function clearMark() { $("bAns").classList.remove("bad"); $("feedback").textContent = ""; $("feedback").className = "feedback"; }
+
+  const PRAISE = ["Goed zo!", "Super!", "Knap!", "Top!", "Prima!", "Joepie!", "Bravo!", "Yes!"];
+  function check() {
+    if (answer === "") return;
+    const el = $("bAns"), fb = $("feedback");
+    if (+answer === cards[idx].ans) {
+      locked = true;
+      el.classList.remove("bad"); el.classList.add("good");
+      $("card").classList.add("pop");
+      fb.className = "feedback ok"; fb.textContent = PRAISE[rnd(0, PRAISE.length - 1)] + " ★";
+      stopTimer();
+      cards[idx].ms = answeredAt - t0;
+      const late = hasLimit() && answeredAt - t0 > limitMs();
+      if (!results[idx]) results[idx] = late ? "slow" : "good";
+      if (late && results[idx] === "slow") fb.textContent = "Juist, maar te traag";
+      sfx.good();
+      setTimeout(next, 1100);
+    } else {
+      tries++; sfx.bad();
+      if (firstWrong === null) firstWrong = answer;
+      results[idx] = "bad";
+      el.classList.add("bad");
+      $("card").classList.remove("shake"); void $("card").offsetWidth; $("card").classList.add("shake");
+      fb.className = "feedback no"; fb.textContent = "Probeer nog eens";
+      locked = true;
+      setTimeout(() => { answer = ""; paintAnswer(); locked = false; }, 700);
+      if (tries >= 2) showDots();
+    }
+  }
+
+  // Dots in ten-frames, filled one frame after the other so crossing the ten is visible.
+  // Plus: blue = first number, orange = second. Min: the first number in blue, the part taken away crossed out.
+  function showDots() {
+    const c = cards[idx], items = [];
+    if (c.op === "+") { for (let i = 0; i < c.a; i++) items.push("a"); for (let i = 0; i < c.b; i++) items.push("b"); }
+    else { for (let i = 0; i < c.a; i++) items.push(i >= c.a - c.b ? "gone" : "a"); }
+    const frames = [];
+    for (let f = 0; f < Math.max(1, Math.ceil(items.length / 10)); f++) {
+      let html = "";
+      for (let i = 0; i < 10; i++) { const j = f * 10 + i; html += j < items.length ? `<b class="${items[j]}"></b>` : `<b class="x"></b>`; }
+      frames.push(`<div class="frame">${html}</div>`);
+    }
+    $("dots").innerHTML = frames.join("");
+    $("play").querySelector(".stage").classList.add("hinting");
+    if (results[idx] !== "bad") results[idx] = "help";
+  }
+
+  function next() {
+    cards[idx].result = results[idx]; cards[idx].wrong = firstWrong;
+    idx++;
+    if (idx >= cards.length) return finish();
+    renderCard();
+  }
+  function finish() {
+    clearTimeout(lateTimer);
+    const n = s => results.filter(r => r === s).length;
+    const good = n("good"), slow = n("slow"), help = n("help"), bad = n("bad");
+    const ratio = good / cards.length;
+    const stars = ratio >= .9 ? 3 : ratio >= .6 ? 2 : 1;
+    if (stars > (best[level.id] || 0)) { best[level.id] = stars; store.set("sommen-best", best); }
+    $("doneTitle").textContent = stars === 3 ? "Fantastisch!" : stars === 2 ? "Goed gedaan!" : "Flink gewerkt!";
+    $("bigstars").innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "on" : ""}" style="animation-delay:${i * .25}s">★</span>`).join("");
+    const avg = cards.reduce((a, c) => a + (c.ms || 0), 0) / cards.length;
+    $("score").innerHTML = (hasLimit()
+      ? `${good} van de ${cards.length} snel en juist`
+      : `${good} van de ${cards.length} in één keer juist`)
+      + (showTimes() ? `<br>Gemiddeld <b>${secs(avg)}</b> per som` : "");
+    renderOverview(good, slow, help, bad);
+    show("done"); sfx.win(); confetti();
+  }
+  const secs = ms => (ms / 1000).toFixed(1).replace(".", ",") + " s";
+  function renderOverview(good, slow, help, bad) {
+    const col = { good: "var(--good)", slow: "var(--accent)", help: "var(--accent)", bad: "var(--bad)" };
+    const leg = [["good", hasLimit() ? "snel juist" : "juist", good], ["slow", "te traag", slow], ["help", "met hulp", help], ["bad", "fout", bad]]
+      .filter(([k]) => hasLimit() || k !== "slow");
+    $("legend").innerHTML = leg.map(([k, t, c]) => `<span><i style="background:${col[k]}"></i>${c} ${t}</span>`).join("");
+    $("overview").innerHTML = cards.map(c => `<div class="res" style="--rc:${col[c.result]}">
+        <span class="q">${c.a} ${sign(c.op)} ${c.b} = <b>${c.ans}</b></span>
+        ${showTimes() ? `<span class="ms">${secs(c.ms || 0)}</span>` : ""}
+        <span class="was">${c.wrong != null ? `jij: <s>${c.wrong}</s>` : ""}</span></div>`).join("");
+    $("done").scrollTop = 0;
+  }
+
+  // ---------- Confetti ----------
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = $("confetti"), ctx = cv.getContext("2d");
+    cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ["#f2a03d", "#3d7fd6", "#3aa565", "#e0614f", "#f5b301"];
+    const ps = Array.from({ length: 120 }, () => ({
+      x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5,
+      vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: 4 + Math.random() * 5,
+      a: Math.random() * 6, c: cols[rnd(0, cols.length - 1)]
+    }));
+    let t = 0;
+    (function frame() {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.a += .1; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); });
+      if (t++ < 200) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, cv.width, cv.height); cv.hidden = true; }
+    })();
+  }
+
+  // ---------- Wiring ----------
+  $("btnHome").onclick = () => { sfx.tap(); clearTimeout(lateTimer); show("home"); };
+  $("btnDoneHome").onclick = () => { sfx.tap(); show("home"); };
+  $("btnAgain").onclick = () => { sfx.tap(); startLevel(level.id); };
+  $("btnSound").onclick = () => { soundOn = !soundOn; store.set("sommen-sound", soundOn); drawSoundIcon(); sfx.tap(); };
+
+  buildPad(); drawSoundIcon(); drawTimerPick(); renderHome();
+})();
+</script>
+</body>
+</html>
