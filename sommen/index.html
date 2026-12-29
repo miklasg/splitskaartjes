@@ -178,7 +178,13 @@ button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .key svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 .key.go { background: var(--good); color: #fff; box-shadow: 0 4px 0 #22764a; grid-row: span 2; height: auto; }
 .key.hint { color: var(--accent); }
-.key.digit.shuf { animation: shuf .22s ease-out; }
+/* answer choices: 2 x 2 big keys, the hint key wide below them */
+.pad.choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.key.choice { height: 84px; font-size: 2.8rem; animation: shuf .22s ease-out; }
+.key.choice.wrong { background: color-mix(in srgb, var(--bad) 22%, var(--key)); color: var(--muted); opacity: .6; box-shadow: none; transform: translateY(3px); }
+.key.choice.right { background: var(--good); color: #fff; box-shadow: 0 4px 0 #22764a; }
+.key.choice.gone { visibility: hidden; }
+.pad.choices .key.hint { grid-column: span 2; height: 56px; }
 @keyframes shuf { from { opacity: 0; transform: scale(.85); } }
 .key.go:disabled { opacity: .45; }
 
@@ -215,6 +221,8 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 @media (max-height: 700px) {
   .sumcard { padding: 16px 12px; font-size: clamp(2.2rem, 10vw, 3.2rem); }
   .key { height: 54px; font-size: 1.9rem; }
+  .key.choice { height: 66px; font-size: 2.3rem; }
+  .pad.choices .key.hint { height: 48px; }
   .frame { grid-template-columns: repeat(5, 18px); } .frame b { width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -282,7 +290,7 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 // Whenever the app opens or comes back to the front, ask the server for the current version
 // (bypassing the cache) and reload once if it is newer than this copy.
 (() => {
-  const VERSION = "202612291826";
+  const VERSION = "202612291845";
   let busy = false;
   async function checkUpdate() {
     if (busy || !/^https?:/.test(location.protocol)) return;
@@ -468,30 +476,27 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     $("progress").innerHTML = cards.map((_, i) =>
       `<i class="${i < idx ? ({ good: "done", slow: "slow", help: "slow", bad: "bad" })[results[i]] : ""}${i === idx ? " now" : ""}"></i>`).join("");
   }
-  // The digits stand in a different place for every exercise, so the child cannot find the answer
-  // by counting along the keys. Every digit moves, and no two keys side by side or above each other
-  // hold numbers that follow each other (like 4 next to 5). The other keys stay where they are.
-  function shufflePad() {
-    const keys = [...$("pad").querySelectorAll(".key.digit")];
-    const prev = keys.map(b => b.dataset.k);
-    // digit keys in reading order: rows of 3 (7 8 9 / 4 5 6 / 1 2 3), then the wide 0-key under the last two
-    const near = (i, j) => (j === i + 1 && i % 3 !== 2 && j < 9) || (j === i + 3 && j < 9) || (j === 9 && i >= 7);
-    const ok = p => p.every((d, i) => d !== prev[i]) &&
-      p.every((d, i) => p.every((e, j) => !near(i, j) || Math.abs(d - e) !== 1));
-    let p;
-    for (let t = 0; t < 2000; t++) {
-      p = [..."0123456789"];
-      for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-      if (ok(p)) break;
-    }
-    keys.forEach((b, i) => {
-      b.dataset.k = p[i]; b.textContent = p[i];
-      b.classList.remove("shuf"); void b.offsetWidth; b.classList.add("shuf");
+  // Instead of a number pad the child picks from (up to) 4 answers that lie close together, like 6 7 8 9
+  // for 7. The right one is equally likely the lowest, a middle or the highest one, and the choices
+  // never stand in counting order (going up or down along the keys).
+  function renderChoices() {
+    const ans = cards[idx].ans;
+    const hi = level.id === "n1" ? 10 : 20;
+    const n = Math.min(4, hi + 1);
+    const start = Math.max(0, Math.min(hi - n + 1, ans - Math.floor(Math.random() * n)));
+    const vals = Array.from({ length: n }, (_, i) => start + i);
+    const counting = p => n > 2 && (p.every((v, i) => !i || v > p[i - 1]) || p.every((v, i) => !i || v < p[i - 1]));
+    do { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [vals[i], vals[j]] = [vals[j], vals[i]]; } }
+    while (counting(vals));
+    $("pad").querySelectorAll(".key.choice").forEach((b, i) => {
+      b.className = "key"; void b.offsetWidth; // restarts the fade-in
+      b.className = "key choice" + (i < n ? "" : " gone"); b.disabled = i >= n;
+      b.dataset.k = i < n ? vals[i] : ""; b.textContent = i < n ? vals[i] : "";
     });
   }
 
   function renderCard() {
-    shufflePad();
+    renderChoices();
     const c = cards[idx];
     answer = ""; tries = 0; firstWrong = null;
     $("feedback").textContent = ""; $("feedback").className = "feedback";
@@ -528,32 +533,25 @@ canvas#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
     const el = $("bAns");
     el.classList.toggle("filled", answer !== "");
     el.innerHTML = answer === "" ? '<span class="cursor"></span>' : answer;
-    $("go").disabled = answer === "";
   }
 
-  // number pad: 7 8 9 back | 4 5 6 go | 1 2 3 (go) | hint 0 0
+  // answer keys
   function buildPad() {
     const pad = $("pad");
-    const mk = k => {
-      const b = document.createElement("button");
-      b.className = "key"; b.dataset.k = k;
-      if (k === "back") { b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6h11v12H9l-6-6z"/><path d="M12 10l4 4M16 10l-4 4"/></svg>'; b.setAttribute("aria-label", "Wissen"); }
-      else if (k === "go") { b.classList.add("go"); b.id = "go"; b.innerHTML = '<svg viewBox="0 0 24 24" style="width:42px;height:42px"><path d="M4 12.5l5 5L20 6.5"/></svg>'; b.setAttribute("aria-label", "Klaar"); }
-      else if (k === "hint") { b.classList.add("hint"); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>'; b.setAttribute("aria-label", "Hulp: toon bolletjes"); }
-      else { b.classList.add("digit"); b.textContent = k; }
-      return b;
-    };
-    pad.innerHTML = "";
-    ["7","8","9","back","4","5","6","go","1","2","3","hint"].forEach(k => pad.appendChild(mk(k)));
-    const z = mk("0"); z.style.gridColumn = "span 2"; pad.appendChild(z);
+    pad.className = "pad choices"; pad.innerHTML = "";
+    for (let i = 0; i < 4; i++) { const b = document.createElement("button"); b.className = "key choice"; pad.appendChild(b); }
+    const h = document.createElement("button");
+    h.className = "key hint"; h.dataset.k = "hint"; h.setAttribute("aria-label", "Hulp");
+    h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
+    pad.appendChild(h);
   }
   $("pad").addEventListener("click", e => {
-    const b = e.target.closest(".key"); if (!b || locked) return;
-    const k = b.dataset.k;
-    if (k === "go") { answeredAt = performance.now(); return check(); }
-    if (k === "hint") { sfx.tap(); return showHelp(); }
-    if (k === "back") { sfx.tap(); answer = answer.slice(0, -1); return paintAnswer(); }
-    sfx.tap(); typeDigit(k);
+    const b = e.target.closest(".key"); if (!b || b.disabled || locked) return;
+    if (b.dataset.k === "hint") { sfx.tap(); return showHelp(); }
+    answer = b.dataset.k; paintAnswer(); answeredAt = performance.now();
+    const right = +answer === cards[idx].ans;
+    b.classList.add(right ? "right" : "wrong"); if (!right) b.disabled = true;
+    check();
   });
   // Once the answer has as many digits as the right answer (1 for 7, 2 for 13), it is checked by itself.
   // The check key is still there for e.g. a "9" typed when the answer is 13.
